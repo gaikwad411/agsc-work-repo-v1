@@ -1,4 +1,7 @@
-import openai
+from openai import OpenAI
+import json
+
+client = OpenAI()
 
 def generate_paraphrase_pairs(seed_query, n=5):
     prompt = f"""You are helping build an NLP research dataset.
@@ -11,13 +14,23 @@ Generate {n} paraphrases that:
 - Vary from casual to formal, from short to long
 - Some should be quite different in wording from the original
 
-Return ONLY a JSON array of strings, no explanation.
-Example format: ["paraphrase 1", "paraphrase 2", ...]"""
+Return ONLY a JSON object with key "paraphrases" containing an array of strings.
+Example format:
+{{"paraphrases": ["paraphrase 1", "paraphrase 2"]}}
+"""
 
-    response = openai.chat.completions.create(
-        model="gpt-4o-mini",  # cheap, sufficient
+    response = client.chat.completions.create(
+        model="gpt-4o-mini",
         messages=[{"role": "user", "content": prompt}],
         temperature=0.9,
         response_format={"type": "json_object"}
     )
-    return response
+
+    content = response.choices[0].message.content
+
+    try:
+        data = json.loads(content)
+        return data["paraphrases"]
+    except Exception as e:
+        print("Error parsing response:", content)
+        return []

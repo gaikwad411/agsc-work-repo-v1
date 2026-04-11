@@ -1,42 +1,26 @@
 import os
 import json
 import pandas as pd
-import numpy as np
 from dotenv import load_dotenv
 
 from sentence_transformers import SentenceTransformer
 from sklearn.metrics.pairwise import cosine_similarity
 
-from openai import OpenAI
+from paraphrase_generator import generate_paraphrase_pairs
 
 # -------------------------------
 # Load environment variables
 # -------------------------------
 load_dotenv()
-client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
 
 # -------------------------------
-# Local embedding model
+# Embedding model
 # -------------------------------
 model = SentenceTransformer('all-MiniLM-L6-v2')
 
-# -------------------------------
-# Step 1: Generate pairs using OpenAI
-# -------------------------------
-def generate_query_pair(prompt):
-    response = client.chat.completions.create(
-        model="gpt-4o-mini",
-        messages=[
-            {"role": "system", "content": "You generate query pairs for semantic evaluation."},
-            {"role": "user", "content": prompt}
-        ],
-        temperature=0.7
-    )
-    return response.choices[0].message.content
-
 
 # -------------------------------
-# Step 2: Compute embedding similarity
+# Similarity
 # -------------------------------
 def compute_embedding_similarity(query_a, query_b):
     emb_a = model.encode([query_a])
@@ -45,7 +29,7 @@ def compute_embedding_similarity(query_a, query_b):
 
 
 # -------------------------------
-# Step 3: Build dataset record
+# Record builder
 # -------------------------------
 def build_record(query_a, query_b, intent_label,
                  category, anchors_a=None, anchors_b=None):
@@ -63,47 +47,70 @@ def build_record(query_a, query_b, intent_label,
 
 
 # -------------------------------
-# Step 4: Verify adversarial pairs
+# Dataset generator (TARGET BASED)
 # -------------------------------
-def verify_adversarial(record):
-    return record["cosine_similarity"] >= 0.75
+def generate_category_a_dataset(seed_queries, target_size=200, n_per_seed=5):
+    records = []
+    i = 0
+
+    while len(records) < target_size:
+        seed = seed_queries[i % len(seed_queries)]
+        print(f"[{len(records)}/{target_size}] Processing: {seed}")
+
+        paraphrases = generate_paraphrase_pairs(seed, n=n_per_seed)
+
+        if not paraphrases:
+            print("Skipping due to empty response")
+            i += 1
+            continue
+
+        for para in paraphrases:
+            record = build_record(
+                seed,
+                para,
+                intent_label=True,
+                category="A"
+            )
+            records.append(record)
+
+            # Stop exactly at target
+            if len(records) >= target_size:
+                break
+
+        i += 1
+
+    return records
 
 
 # -------------------------------
-# Step 5: Example usage
+# Main
 # -------------------------------
-records = []
+if __name__ == "__main__":
 
-# Example generation loop
-for _ in range(5):
-    output = generate_query_pair("Generate two semantically similar user queries.")
+    seed_queries = [
+        "How to reset my password?",
+        "Book a flight from Mumbai to Delhi",
+        "What is the refund policy for cancelled orders?",
+        "Find me a good Italian restaurant nearby",
+        "How to apply for a credit card?",
+        "Check my bank account balance",
+        "Schedule a doctor appointment",
+        "How to cancel my subscription?",
+        "Track my online order",
+        "Best hotels in Pune"
+    ]
 
-    # Assume output format: "Query A: ... \n Query B: ..."
-    try:
-        lines = output.split("\n")
-        query_a = lines[0].replace("Query A:", "").strip()
-        query_b = lines[1].replace("Query B:", "").strip()
+    records = generate_category_a_dataset(
+        seed_queries,
+        target_size=200,   # 🔥 ensures ~200 records
+        n_per_seed=5
+    )
 
-        record = build_record(
-            query_a,
-            query_b,
-            intent_label=True,
-            category="A"
-        )
+    print(f"Generated {len(records)} records")
 
-        records.append(record)
+    df = pd.DataFrame(records)
 
-    except Exception as e:
-        print("Skipping malformed output:", output)
+    df.to_csv("agsc_eval_dataset_v1.csv", index=False)
+    df.to_json("agsc_eval_dataset_v1.json", orient="records", indent=2)
 
-
-# Filter adversarial if needed
-records = [r for r in records if verify_adversarial(r)]
-
-# Save dataset
-df = pd.DataFrame(records)
-
-df.to_csv("agsc_eval_dataset_v1.csv", index=False)
-df.to_json("agsc_eval_dataset_v1.json", orient="records", indent=2)
-
-print(f"Saved {len(records)} records.")
+    print("Dataset saved successfully!")
