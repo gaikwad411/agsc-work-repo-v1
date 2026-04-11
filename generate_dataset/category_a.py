@@ -1,0 +1,23 @@
+import openai
+
+def generate_paraphrase_pairs(seed_query, n=5):
+    prompt = f"""You are helping build an NLP research dataset.
+
+Given this query: "{seed_query}"
+
+Generate {n} paraphrases that:
+- Ask for EXACTLY the same information
+- Use different vocabulary, sentence structure, or formality
+- Vary from casual to formal, from short to long
+- Some should be quite different in wording from the original
+
+Return ONLY a JSON array of strings, no explanation.
+Example format: ["paraphrase 1", "paraphrase 2", ...]"""
+
+    response = openai.chat.completions.create(
+        model="gpt-4o-mini",  # cheap, sufficient
+        messages=[{"role": "user", "content": prompt}],
+        temperature=0.9,
+        response_format={"type": "json_object"}
+    )
+    return response
