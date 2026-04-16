@@ -42,22 +42,24 @@ client = OpenAI()
 
 def generate_low_similarity_paraphrases(seed_query, n=5):
     prompt = f"""
-You are creating a challenging NLP evaluation dataset.
+You are creating adversarial paraphrases for semantic evaluation.
 
-Given this query:
+Original query:
 "{seed_query}"
 
-Generate {n} alternative queries that:
+Generate {n} queries that:
+- Have EXACT same intent
+- DO NOT reuse key terms from original query
+- Replace domain words with indirect descriptions
 
-- Express EXACTLY the same intent
-- Use VERY DIFFERENT wording (avoid same keywords)
-- Use synonyms, indirect phrasing, or descriptive language
-- Avoid reusing important words from the original query
-- Prefer longer, more descriptive sentences when possible
-- Make them semantically equivalent but lexically distant
+Examples:
+"reset password" → "regain access to my account credentials"
+"check balance" → "see how much money is available to me"
 
-Goal:
-These should be HARD for embedding similarity to match.
+Rules:
+- Avoid words: password, reset, change, account (if present)
+- Use descriptive or indirect phrasing
+- Make them semantically equivalent but lexically very different
 
 Return JSON:
 {{"paraphrases": ["...", "..."]}}
