@@ -34,3 +34,47 @@ Example format:
     except Exception as e:
         print("Error parsing response:", content)
         return []
+
+from openai import OpenAI
+import json
+
+client = OpenAI()
+
+def generate_low_similarity_paraphrases(seed_query, n=5):
+    prompt = f"""
+You are creating a challenging NLP evaluation dataset.
+
+Given this query:
+"{seed_query}"
+
+Generate {n} alternative queries that:
+
+- Express EXACTLY the same intent
+- Use VERY DIFFERENT wording (avoid same keywords)
+- Use synonyms, indirect phrasing, or descriptive language
+- Avoid reusing important words from the original query
+- Prefer longer, more descriptive sentences when possible
+- Make them semantically equivalent but lexically distant
+
+Goal:
+These should be HARD for embedding similarity to match.
+
+Return JSON:
+{{"paraphrases": ["...", "..."]}}
+"""
+
+    response = client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=[{"role": "user", "content": prompt}],
+        temperature=1.0,  # more diversity
+        response_format={"type": "json_object"}
+    )
+
+    content = response.choices[0].message.content
+
+    try:
+        data = json.loads(content)
+        return data["paraphrases"]
+    except:
+        print("Parsing failed:", content)
+        return []

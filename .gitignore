@@ -1,3 +1,17 @@
 .venv
 .env
 .myenv
+.agsc_venv
+__pycache__/
+*.pyc
+*.pyo
+# Data files
+*.csv
+*.json
+*.xlsx
+# Logs
+*.log
+# Jupyter Notebook checkpoints
+.ipynb_checkpoints/
+# VSCode settings
+.vscode/
