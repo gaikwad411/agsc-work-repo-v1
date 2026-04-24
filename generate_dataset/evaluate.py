@@ -49,11 +49,27 @@ def extract_structured(text):
 # -------------------------------
 # Fallback logic
 # -------------------------------
-def fallback_similarity(sim_full, sim_struct, T_full=0.7, T_struct=0.6):
+def fallback_similarity(sim_full, sim_struct,
+                        T_full=0.7,
+                        T_struct=0.6,
+                        T_full_soft=0.5):
+    """
+    Combined condition fallback:
+
+    Step 1: Strong semantic match (high precision)
+    Step 2: Structured recovery WITH embedding validation
+    Step 3: Reject otherwise
+    """
+
+    # ✅ Step 1: Strong embedding match
     if sim_full >= T_full:
         return sim_full
-    if sim_struct >= T_struct:
+
+    # 🔁 Step 2: Structured recovery (only if embedding is not too low)
+    if sim_struct >= T_struct and sim_full >= T_full_soft:
         return sim_struct
+
+    # ❌ Step 3: Reject
     return 0.0
 
 
@@ -78,7 +94,7 @@ def process_file(file_path):
         s1, s2 = extract_structured(q1), extract_structured(q2)
         sim_struct = cosine_sim(get_embedding(s1), get_embedding(s2))
 
-        sim_fallback = fallback_similarity(sim_full, sim_struct)
+        sim_fallback = improved_fallback(sim_full, sim_struct)#fallback_similarity(sim_full, sim_struct)
 
         results.append({
             "query_a": q1,
@@ -114,6 +130,25 @@ def compute_metrics(df, threshold, category_type):
             "fp_struct": (df["sim_struct"] >= threshold).mean(),
             "fp_fallback": (df["sim_fallback"] >= threshold).mean()
         }
+
+def improved_fallback(sim_full, sim_struct,
+                      T_full=0.7,
+                      T_struct=0.6,
+                      T_struct_high=0.75):
+
+    # Strong semantic match
+    if sim_full >= T_full:
+        return sim_full
+
+    # Structured recovery BUT with safety
+    if sim_struct >= T_struct:
+        # Only accept if structured is VERY strong
+        if sim_struct >= T_struct_high:
+            return sim_struct
+        else:
+            return 0.0
+
+    return 0.0
 
 
 # -------------------------------

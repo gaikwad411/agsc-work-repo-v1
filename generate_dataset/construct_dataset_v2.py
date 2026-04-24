@@ -6,9 +6,6 @@ from dotenv import load_dotenv
 from datetime import datetime
 from openai import OpenAI
 
-# -------------------------------
-# Setup
-# -------------------------------
 load_dotenv()
 client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
 
@@ -19,13 +16,11 @@ def get_next_dataset_folder(base_path="datasets"):
     # Ensure base folder exists
     os.makedirs(base_path, exist_ok=True)
 
-    # Get existing dataset folders
     existing = [
         d for d in os.listdir(base_path)
         if os.path.isdir(os.path.join(base_path, d)) and d.startswith("dataset_")
     ]
 
-    # Extract numbers
     nums = []
     for d in existing:
         try:
@@ -41,9 +36,6 @@ def get_next_dataset_folder(base_path="datasets"):
     return new_folder
 
 
-# -------------------------------
-# Embedding utils
-# -------------------------------
 def get_embedding(text):
     response = client.embeddings.create(
         model="text-embedding-3-small",
@@ -62,9 +54,6 @@ def compute_similarity(q1, q2):
     return cosine_sim(get_embedding(q1), get_embedding(q2))
 
 
-# -------------------------------
-# Helper
-# -------------------------------
 def get_timestamp():
     return datetime.now().strftime("%Y%m%d-%H%M%S")
 
@@ -81,9 +70,8 @@ def build_record(q1, q2, label, category):
     }
 
 
-# =========================================================
-# CATEGORY A → SAME intent, LOW similarity
-# =========================================================
+
+# CATEGORY A : SAME intent, LOW similarity
 def generate_category_a(seed, n=5):
     prompt = f"""
 Given query:
@@ -133,9 +121,7 @@ def build_category_a(seed_queries, target=20):
     return records
 
 
-# =========================================================
-# CATEGORY B → SAME intent, HIGH similarity
-# =========================================================
+# CATEGORY B : SAME intent, HIGH similarity
 def generate_category_b(seed, n=5):
     prompt = f"""
 Given query:
@@ -184,9 +170,7 @@ def build_category_b(seed_queries, target=20):
     return records
 
 
-# =========================================================
-# CATEGORY C → DIFFERENT intent, LOW similarity
-# =========================================================
+# CATEGORY C : DIFFERENT intent, LOW similarity
 def generate_category_c(seed, n=5):
     prompt = f"""
 Given query:
@@ -235,9 +219,7 @@ def build_category_c(seed_queries, target=20):
     return records
 
 
-# =========================================================
-# CATEGORY D → DIFFERENT intent, HIGH similarity
-# =========================================================
+# CATEGORY D : DIFFERENT intent, HIGH similarity
 def generate_category_d(seed, n=5):
     prompt = f"""
 Given query:
@@ -300,31 +282,33 @@ def load_seed_queries(file_path="seeds.json"):
 # =========================================================
 if __name__ == "__main__":
 
-    # ✅ Load seeds from JSON
+    # Load seeds from JSON
     seed_queries = load_seed_queries()
 
     if not seed_queries:
         raise ValueError("No seed queries found in seeds.json")
 
-    # ✅ Create dataset folder
+    # Create dataset folder
     dataset_folder = get_next_dataset_folder()
 
     print(f"\nSaving dataset to: {dataset_folder}\n")
 
+    no_of_records = 200
+
     print("Generating Category A...")
-    df_A = pd.DataFrame(build_category_a(seed_queries, 20))
+    df_A = pd.DataFrame(build_category_a(seed_queries, no_of_records))
     df_A.to_csv(os.path.join(dataset_folder, "cat_A.csv"), index=False)
 
     print("Generating Category B...")
-    df_B = pd.DataFrame(build_category_b(seed_queries, 20))
+    df_B = pd.DataFrame(build_category_b(seed_queries, no_of_records))
     df_B.to_csv(os.path.join(dataset_folder, "cat_B.csv"), index=False)
 
     print("Generating Category C...")
-    df_C = pd.DataFrame(build_category_c(seed_queries, 20))
+    df_C = pd.DataFrame(build_category_c(seed_queries, no_of_records))
     df_C.to_csv(os.path.join(dataset_folder, "cat_C.csv"), index=False)
 
     print("Generating Category D...")
-    df_D = pd.DataFrame(build_category_d(seed_queries, 20))
+    df_D = pd.DataFrame(build_category_d(seed_queries, no_of_records))
     df_D.to_csv(os.path.join(dataset_folder, "cat_D.csv"), index=False)
 
     print("\nAll datasets generated successfully!")
