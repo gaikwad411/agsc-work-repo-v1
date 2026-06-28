@@ -81,7 +81,7 @@ NLI_COLOR = "#8B5CF6"
 # Column name aliases — add yours here if they differ
 QUERY_A_ALIASES = ["query_a", "question_a", "q1", "query1", "sentence1", "text_a"]
 QUERY_B_ALIASES = ["query_b", "question_b", "q2", "query2", "sentence2", "text_b"]
-LABEL_ALIASES   = ["label", "is_same", "same_intent", "match", "target", "y"]
+LABEL_ALIASES   = ["label", "intent_equivalent", "is_same", "same_intent", "match", "target", "y"]
 
 
 def _find_col(df: pd.DataFrame, aliases: list[str], role: str) -> str:
@@ -148,7 +148,7 @@ def _normalise(df: pd.DataFrame, source_file: str | None) -> pd.DataFrame:
         old = _find_col(df, QUERY_B_ALIASES, "query_b")
         df.rename(columns={old: "query_b"}, inplace=True)
 
-    # label
+    # label (covers intent_equivalent, is_same, etc.)
     if "label" not in df.columns:
         old = _find_col(df, LABEL_ALIASES, "label")
         df.rename(columns={old: "label"}, inplace=True)
