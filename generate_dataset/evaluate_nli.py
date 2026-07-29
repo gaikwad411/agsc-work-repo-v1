@@ -174,14 +174,24 @@ def safe_bool(v) -> bool:
 
 
 def metric_block(y_true, y_pred):
-    if len(set(y_true)) < 2:
-        return 0.0, 0.0, 0.0
+    """
+    Returns (P, R, F1, acc, note).
+    Single-class slices (e.g. Cat A = all positive, Cat B = all negative)
+    make P/R/F1 undefined — we report accuracy + a note for those.
+    """
+    y_true = np.array(y_true)
+    y_pred = np.array(y_pred)
+    acc = round(float((y_true == y_pred).mean()), 4)
+    unique = set(y_true.tolist())
+    if len(unique) < 2:
+        dominant = int(list(unique)[0])
+        note = f"all-{'positive' if dominant == 1 else 'negative'}, acc={acc:.4f}"
+        return 0.0, 0.0, 0.0, acc, note
     kw = dict(zero_division=0)
-    return (
-        round(precision_score(y_true, y_pred, **kw), 4),
-        round(recall_score(y_true, y_pred, **kw), 4),
-        round(f1_score(y_true, y_pred, **kw), 4),
-    )
+    P = round(float(precision_score(y_true, y_pred, **kw)), 4)
+    R = round(float(recall_score(y_true, y_pred, **kw)), 4)
+    F = round(float(f1_score(y_true, y_pred, **kw)), 4)
+    return P, R, F, acc, ""
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -247,21 +257,26 @@ def scores_to_decisions(scores: np.ndarray,
 def full_eval(df: pd.DataFrame, preds: np.ndarray, method_name: str) -> dict:
     labels = df["label"].apply(safe_bool).astype(int).values
     cats   = df["category"].values
-    P, R, F = metric_block(labels, preds)
+    P, R, F, acc, note = metric_block(labels, preds)
     per_cat = {}
     for cat in sorted(set(cats)):
         mask = cats == cat
-        Pc, Rc, Fc = metric_block(labels[mask], preds[mask])
-        per_cat[cat] = {"P": Pc, "R": Rc, "F1": Fc}
-    return {"method": method_name, "P": P, "R": R, "F1": F, "per_cat": per_cat}
+        Pc, Rc, Fc, acc_c, note_c = metric_block(labels[mask], preds[mask])
+        per_cat[cat] = {"P": Pc, "R": Rc, "F1": Fc, "acc": acc_c, "note": note_c}
+    return {"method": method_name, "P": P, "R": R, "F1": F, "acc": acc,
+            "note": note, "per_cat": per_cat}
 
 
 def print_result(r: dict, ms_per_pair: float = None):
     lat = f"  | {ms_per_pair:.1f}ms/pair" if ms_per_pair else ""
     print(f"\n  ── {r['method'].replace(chr(10), ' ')}{lat}")
-    print(f"     Overall  P={r['P']:.4f}  R={r['R']:.4f}  F1={r['F1']:.4f}")
+    print(f"     Overall  P={r['P']:.4f}  R={r['R']:.4f}  F1={r['F1']:.4f}  acc={r['acc']:.4f}")
     for cat, v in r["per_cat"].items():
-        print(f"     Cat {cat}   P={v['P']:.4f}  R={v['R']:.4f}  F1={v['F1']:.4f}")
+        if v["note"]:
+            # Single-class category — P/R/F1 undefined, show accuracy
+            print(f"     Cat {cat}   [{v['note']}]")
+        else:
+            print(f"     Cat {cat}   P={v['P']:.4f}  R={v['R']:.4f}  F1={v['F1']:.4f}  acc={v['acc']:.4f}")
 
 
 def print_label_distribution(scores: np.ndarray, label_map: dict, n_total: int):
@@ -502,11 +517,13 @@ def main():
     rows = []
     for r in all_results:
         row = {k: r[k] for k in ("model", "model_id", "threshold",
-                                   "ms_per_pair", "P", "R", "F1")}
+                                   "ms_per_pair", "P", "R", "F1", "acc")}
         for cat, v in r["per_cat"].items():
-            row[f"P_{cat}"]  = v["P"]
-            row[f"R_{cat}"]  = v["R"]
-            row[f"F1_{cat}"] = v["F1"]
+            row[f"P_{cat}"]   = v["P"]
+            row[f"R_{cat}"]   = v["R"]
+            row[f"F1_{cat}"]  = v["F1"]
+            row[f"acc_{cat}"] = v["acc"]
+            row[f"note_{cat}"]= v["note"]
         rows.append(row)
     pd.DataFrame(rows).to_csv(args.output, index=False)
     print(f"\nResults saved : {args.output}")

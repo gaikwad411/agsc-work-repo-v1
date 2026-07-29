@@ -1,0 +1,16 @@
+McNemar's exact test on Category D (adversarial pairs), test split (n=120)
+==============================================================================
+
+AGSC-KeyBERT (tuned, min-FP)  vs  NLI (reference)   (both scored on the same 120 Cat-D test pairs)
+  AGSC-KeyBERT (tuned, min-FP) correct, NLI (reference) wrong : 1
+  AGSC-KeyBERT (tuned, min-FP) wrong, NLI (reference) correct : 69
+  discordant pairs                 : 70
+  p-value (two-sided exact binomial): 1.203e-19
+  -> SIGNIFICANT (p<0.05)
+
+AGSC-YAKE (tuned, max-F1)  vs  GPTCache baseline (tuned, max-F1)   (both scored on the same 120 Cat-D test pairs)
+  AGSC-YAKE (tuned, max-F1) correct, GPTCache baseline (tuned, max-F1) wrong : 0
+  AGSC-YAKE (tuned, max-F1) wrong, GPTCache baseline (tuned, max-F1) correct : 0
+  discordant pairs                 : 0
+  p-value (two-sided exact binomial): 1
+  -> not significant at p<0.05

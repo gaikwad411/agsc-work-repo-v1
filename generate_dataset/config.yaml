@@ -1,0 +1,78 @@
+# AGSC unified evaluation protocol — machine-readable config.
+# Every threshold/seed used by common_eval.py and the phase 2-6 scripts is
+# read from this file. Nothing should be hardcoded downstream.
+# See PROTOCOL.md for the rationale behind each choice.
+
+dataset:
+  path: datasets/dataset_4
+  files: [cat_A.csv, cat_B.csv, cat_C.csv, cat_D.csv]
+  sha256: 7c9f828dba13eb3cd10992dcb62f18ebec9cdb0d89eb20fa864902f8914d1b89
+  n_total: 800
+  n_per_category: 200
+  label_column: intent_equivalent
+  label_map: {A: 1, B: 1, C: 0, D: 0}   # positive class = "hit"
+  cosine_column: cosine_similarity
+  embedding_model: text-embedding-3-small   # OpenAI, precomputed at dataset-build time
+
+seed: 42
+
+split:
+  method: stratified_split
+  val_frac: 0.4          # ~320 pairs (80/category) for threshold tuning
+  test_frac: 0.6         # ~480 pairs (120/category) for reporting
+  stratify_by: category
+
+metrics:
+  positive_class: hit
+  single_class_categories: [A, B, C]   # D is the only category with both labels present
+  single_class_policy: accuracy_and_confusion   # never emit F1=0.00 for these
+  cat_d_headline: fp_rate
+  cat_a_headline: recall
+
+sweeps:
+  gptcache:
+    tau: {start: 0.50, stop: 0.95, step: 0.01}   # 46 points
+
+  agsc_yake:
+    alpha: {start: 0.0, stop: 1.0, step: 0.1}     # 11 points
+    tau_h: {start: 0.40, stop: 0.70, step: 0.05}  # 7 points
+    tau_a: [0.0, 0.20]   # pre-filter off vs on — see PROTOCOL.md Sec.3 for how 0.20 was picked
+
+  agsc_keybert:
+    alpha: {start: 0.0, stop: 1.0, step: 0.1}     # 11 points
+    tau_h: {start: 0.40, stop: 0.70, step: 0.05}  # 7 points
+    tau_a: [0.0, 0.40]   # pre-filter off vs on — see PROTOCOL.md Sec.3 for how 0.40 was picked
+
+reference_points:
+  nli:
+    model_id: cross-encoder/nli-deberta-v3-small
+    decision_rule: strict   # HIT iff argmax label == entailment (FROZEN, see PROTOCOL.md Sec.4)
+    source: cached           # recomputed from stored per-class probabilities, no live re-inference
+    cache_file: scores_nli_deberta-s.csv
+
+  local_llm:
+    model: gemma2:2b
+    runtime: ollama
+    prompt: PROMPT_RICH (evaluate_llm.py)   # frozen, temperature=0.1, num_predict=3
+    source: cached            # re-running live 800 pairs at ~11.5s/pair is impractical in-session
+    cache_file: scores_llm_gemma2_2b.csv
+
+tuning:
+  objective_1: max_f1                      # primary: maximize overall F1 on val
+  objective_2: min_cat_d_fp_rate           # secondary: minimize Cat-D FP-rate ...
+  objective_2_recall_floor: 0.80           # ... subject to overall recall >= 0.80 on val
+
+bootstrap:
+  n_resamples: 1000
+  seed: 42
+  ci: 0.95
+
+paths:
+  anchor_cache: anchor_cache.csv
+  results_master: results_master.csv
+  predictions_dir: predictions
+  tuned_operating_points: tuned_operating_points.csv
+  stats_bootstrap: stats_bootstrap.csv
+  stats_mcnemar: stats_mcnemar.txt
+  pareto_points: pareto_points.csv
+  figures_dir: figures
