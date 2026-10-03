@@ -128,10 +128,16 @@ def main():
     kb_only = int((kb_fp & ~nli_fp).sum())
     nli_only = int((~kb_fp & nli_fp).sum())
     neither = int((~kb_fp & ~nli_fp).sum())
+    # Rows = KeyBERT outcome, columns = NLI outcome. The row/column labels must
+    # match the cell order below: kb_only is "KeyBERT FP & NLI correct reject",
+    # so it belongs in the KeyBERT-FP row / NLI-correct-reject column (and
+    # nli_only the mirror of that). An earlier version had these two labels
+    # transposed relative to the values, which made the KeyBERT-FP row sum to
+    # 49 instead of 117 and contradicted the Cat-D FP-rates reported elsewhere.
     overlap_tbl = pd.DataFrame(
         [[both, kb_only], [nli_only, neither]],
-        index=["NLI: FP", "NLI: correct reject"],
-        columns=["KeyBERT: FP", "KeyBERT: correct reject"],
+        index=["KeyBERT: FP", "KeyBERT: correct reject"],
+        columns=["NLI: FP", "NLI: correct reject"],
     )
     overlap_tbl.to_csv(OVERLAP_OUT)
     print(f"\nWrote {OVERLAP_OUT}  (Cat-D test pairs, n={int(d_mask.sum())})")
