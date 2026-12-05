@@ -1,0 +1,53 @@
+Example 1: 
+python demo_pair.py "How do I cancel my order?" "How do I return my order?"
+
+New query    : "How do I cancel my order?"
+Cached query : "How do I return my order?"
+
+[gptcache] cosine 0.7598 >= theta 0.7  -> HIT  (serve cached answer)
+[agsc-yake] anchors new    : ['cancel', 'cancel my order', 'order']
+[agsc-yake] anchors cached : ['order', 'return', 'return my order']
+[agsc-yake] Jaccard overlap: 0.200
+[agsc-yake] score = 0.5*0.200 + 0.5*0.760 = 0.480 >= 0.5?  -> MISS (call the LLM)
+[nli] mutual entailment 0.071 >= 0.5?  -> MISS (call the LLM) 
+[llm] ollama:qwen2.5:3b -> MISS (call the LLM)
+
+
+
+Example 2:
+python demo_pair.py "What are causes of world war II?" "What are consequences of world war II?"
+
+[gptcache] cosine 0.6260 >= theta 0.7?  -> MISS (call the LLM)
+[agsc-yake] anchors new    : ['war', 'world', 'world war']
+[agsc-yake] anchors cached : ['consequences', 'consequences of world', 'world war']
+[agsc-yake] Jaccard overlap: 0.200
+[nli] mutual entailment 0.151 >= 0.5?  -> MISS (call the LLM)
+[agsc-yake] score = 0.5*0.200 + 0.5*0.626 = 0.413 >= 0.5?  -> MISS (call the LLM)
+[llm] ollama:qwen2.5:3b  -> MISS (call the LLM)
+
+
+Example 3:
+python demo_pair.py "What is status of project A?" "What is status of project B?"
+
+[gptcache] cosine 0.9048 >= theta 0.7?  -> HIT  (serve cached answer)
+[agsc-yake] anchors new    : ['project', 'status', 'status of project']
+[agsc-yake] anchors cached : ['project', 'status', 'status of project']
+[agsc-yake] Jaccard overlap: 1.000
+[agsc-yake] score = 0.5*1.000 + 0.5*0.905 = 0.952 >= 0.5?  -> HIT  (serve cached answer) 
+[nli] mutual entailment 0.002 >= 0.5?  -> MISS (call the LLM) 
+[llm] ollama:qwen2.5:3b -> MISS (call the LLM)
+
+
+Example 4:
+python demo_pair.py "What is cost to fly from London to Mumbai?" "What is cost to fly from Mumbai to London?"
+
+New query    : "What is cost to fly from London to Mumbai?"
+Cached query : "What is cost to fly from Mumbai to London?"
+
+[gptcache] cosine 0.9645 >= theta 0.7  -> HIT  (serve cached answer)
+[agsc-yake] anchors new    : ['cost to fly', 'fly from london', 'london to mumbai']
+[agsc-yake] anchors cached : ['cost to fly', 'fly from mumbai', 'mumbai to london']
+[agsc-yake] Jaccard overlap: 0.200
+[agsc-yake] score = 0.5*0.200 + 0.5*0.964 = 0.582 >= 0.5?  -> HIT  (serve cached answer)
+[nli] mutual entailment 0.001 >= 0.5?  -> MISS (call the LLM)
+[llm] ollama:qwen2.5:3b -> MISS (call the LLM)
