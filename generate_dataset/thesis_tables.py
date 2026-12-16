@@ -321,9 +321,14 @@ def table_d1(doc, summ):
         thr = sub.iloc[0]["threshold"]
         for cat in ["A", "B", "C", "D", "Overall"]:
             r = sub.loc[cat]
+            tp, fp, fn, tn = int(r.TP), int(r.FP), int(r.FN), int(r.TN)
+            # P/R/F1 from the counts: summary.csv stores 4 decimals, and rounding those
+            # again to 3 can be off by one (0.65753 -> 0.6575 -> 0.657).
+            prec = tp / (tp + fp) if tp + fp else np.nan
+            rec = tp / (tp + fn) if tp + fn else np.nan
+            f1 = np.nan if np.isnan(prec) or np.isnan(rec) else (2 * prec * rec / (prec + rec) if prec + rec else 0.0)
             rows.append([THESIS_NAME[s] if cat == "A" else "", str(thr).replace("-", "–") if cat == "A" else "", cat,
-                         int(r.TP), int(r.FP), int(r.FN), int(r.TN),
-                         f3(r.precision), f3(r.recall), f3(r.f1)])
+                         tp, fp, fn, tn, f3(prec), f3(rec), f3(f1)])
     doc.title("Table D.1: Per-Category Results for Every System in Table 5.1 (S1, 400 Pairs per Category)")
     doc.table(["System", "Threshold", "Category", "TP", "FP", "FN", "TN", "P", "R", "F1"], rows, widths=[1900, 1300, 900, 600, 600, 600, 600, 698, 698, 698], note=
               "Categories A and B contain only same-intent pairs and C and D only different-intent pairs, so "
